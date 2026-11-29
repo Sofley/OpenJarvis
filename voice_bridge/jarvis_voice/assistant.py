@@ -101,7 +101,7 @@ class Assistant:
         log.info("Heard: %s", text)
         self.tick()
 
-        found, rest = split_wake(text, self.s.wake_words)
+        found, rest = split_wake(text, self.s.wake_words, self.s.wake_max_position)
 
         if self.speaking:
             # Only "Джарвис, стоп" interrupts; anything else is probably our

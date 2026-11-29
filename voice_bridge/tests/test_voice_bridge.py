@@ -76,6 +76,15 @@ def test_wake_word():
     assert C.split_wake("привет джарвиз", S.wake_words) == (True, "")
     assert C.split_wake("Джарвис, открой блокнот!", S.wake_words) == (True, "открой блокнот")
     assert C.split_wake("который час", S.wake_words) == (False, "")
+    assert C.split_wake("эй джарвис громче", S.wake_words) == (True, "громче")
+
+
+def test_wake_word_mid_sentence_is_ignored():
+    text = "записала слова слова слова джарвис журнале пока не все"
+    assert C.split_wake(text, S.wake_words) == (False, "")
+    a, said, asked, _, _ = make()
+    a.hear(text)
+    assert said == [] and asked == []
 
 
 @pytest.mark.parametrize("text,ans", [("да", True), ("да давай", True), ("нет", False),

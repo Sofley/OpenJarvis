@@ -30,6 +30,9 @@ class Settings:
             "джарвис", "джарвиз", "жарвис", "джервис", "джарвес", "дарвис", "джаврис",
         ]
     )
+    # The wake word counts only among the first N words of a phrase
+    # (2 = «Джарвис, ...» or «Эй, Джарвис, ...»), not mid-sentence.
+    wake_max_position: int = 2
     # After a reply, a command without the wake word is accepted for this long.
     followup_seconds: float = 8.0
     # After the bare wake word, how long to wait for the command itself.

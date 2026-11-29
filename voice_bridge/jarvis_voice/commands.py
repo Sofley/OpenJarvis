@@ -21,11 +21,18 @@ def normalize(text: str) -> str:
     return " ".join(text.split())
 
 
-def split_wake(text: str, wake_words: Iterable[str]) -> Tuple[bool, str]:
-    """Find the wake word; return ``(found, words after it)``."""
+def split_wake(
+    text: str, wake_words: Iterable[str], max_position: int = 2
+) -> Tuple[bool, str]:
+    """Find the wake word near the start; return ``(found, words after it)``.
+
+    Only the first *max_position* words count (so «эй, Джарвис» and «привет,
+    Джарвис» work), which stops «...слова Джарвис журнале...» in the middle
+    of an ordinary sentence from waking Jarvis.
+    """
     words = normalize(text).split()
     wakes = {normalize(w) for w in wake_words}
-    for i, word in enumerate(words):
+    for i, word in enumerate(words[: max(1, max_position)]):
         if word in wakes or word.startswith("джарв") or word.startswith("жарвис"):
             return True, " ".join(words[i + 1 :])
     return False, ""
