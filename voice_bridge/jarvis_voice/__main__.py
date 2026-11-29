@@ -26,10 +26,10 @@ from .tts import Speaker
 log = logging.getLogger("jarvis_voice")
 
 
-def setup_logging(settings) -> None:
+def setup_logging(settings, name: str = "jarvis_voice.log") -> None:
     settings.logs_dir.mkdir(parents=True, exist_ok=True)
     handler = logging.handlers.RotatingFileHandler(
-        settings.logs_dir / "jarvis_voice.log", maxBytes=2_000_000, backupCount=3,
+        settings.logs_dir / name, maxBytes=2_000_000, backupCount=3,
         encoding="utf-8",
     )
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
@@ -87,6 +87,10 @@ def listen_forever(settings, assistant: Assistant, speaker: Speaker) -> None:
                 chunk = audio.get(timeout=0.2)
             except queue.Empty:
                 continue
+            if speaker.other_speaking():
+                # A test run ("--say"/"--text") is talking: don't hear it.
+                rec.Reset()
+                continue
             speaking = speaker.speaking.is_set()
             if was_speaking and not speaking:
                 # Drop the tail of our own voice picked up by the microphone.
@@ -135,7 +139,9 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     settings = load_settings()
-    setup_logging(settings)
+    # Test runs log separately so the live bridge's log stays readable.
+    live = not (args.say or args.text or args.check)
+    setup_logging(settings, "jarvis_voice.log" if live else "jarvis_voice_cli.log")
     if args.check:
         return check(settings)
 
@@ -147,8 +153,10 @@ def main(argv=None) -> int:
     from .actions import Actions
 
     brain = Brain(settings)
+    # --dry-run prints what would be said instead of speaking it.
+    say = (lambda t: print("Джарвис:", t)) if args.dry_run else speaker.say
     assistant = Assistant(
-        settings, say=speaker.say, stop_speaking=speaker.stop, ask=brain.ask,
+        settings, say=say, stop_speaking=speaker.stop, ask=brain.ask,
         actions=Actions(settings, dry_run=args.dry_run), background=not args.text,
     )
     if args.text:

@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import threading
+import time
 import urllib.request
 import wave
 from pathlib import Path
@@ -58,6 +59,9 @@ class Speaker:
         self._piper = None
         self._lock = threading.Lock()
         self.speaking = threading.Event()
+        # Shared with other instances (e.g. a "--say" test run) so the live
+        # listener ignores the microphone while any Jarvis is talking.
+        self.flag_file = settings.home_path / "logs" / "speaking.flag"
 
     # -- synthesis -------------------------------------------------------
 
@@ -124,11 +128,34 @@ class Speaker:
         audio = np.frombuffer(pcm, dtype=np.int16)
         with self._lock:
             self.speaking.set()
+            self._flag(True, len(audio) / rate)
             try:
                 sd.play(audio, rate)
                 sd.wait()
             finally:
                 self.speaking.clear()
+                self._flag(False)
+
+    def _flag(self, on: bool, seconds: float = 0.0) -> None:
+        try:
+            if on:
+                self.flag_file.parent.mkdir(parents=True, exist_ok=True)
+                # Content = time until which the speech lasts (+1 s of echo).
+                self.flag_file.write_text(str(time.time() + seconds + 1.0))
+            else:
+                self.flag_file.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    def other_speaking(self) -> bool:
+        """True while another instance is speaking (flag file still valid)."""
+        if self.speaking.is_set():
+            return False
+        try:
+            until = float(self.flag_file.read_text() or 0)
+        except (OSError, ValueError):
+            return False
+        return time.time() < until
 
     def stop(self) -> None:
         try:

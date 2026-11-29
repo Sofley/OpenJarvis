@@ -199,3 +199,15 @@ def test_config_json_merges_dicts(tmp_path):
     s = load_settings(cfg)
     assert s.apps["steam"] == "steam://open/main" and "блокнот" in s.apps
     assert s.voice_speed == 1.2
+
+
+def test_speaking_flag_is_seen_by_other_instances(tmp_path):
+    from jarvis_voice.tts import Speaker
+
+    s = Settings(home=str(tmp_path))
+    me, other = Speaker(s), Speaker(s)
+    assert other.other_speaking() is False
+    me._flag(True, 5.0)
+    assert other.other_speaking() is True
+    me._flag(False)
+    assert other.other_speaking() is False
